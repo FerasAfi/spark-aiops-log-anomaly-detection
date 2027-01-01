@@ -1,0 +1,39 @@
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+# Install Java 17 (required by Apache Spark 3.5) and procps (for Spark scripts)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jre-headless \
+    procps \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Support arm64 hosts too by symlinking JAVA_HOME dynamically if needed
+RUN if [ ! -d "$JAVA_HOME" ]; then \
+        ln -s "$(dirname $(dirname $(readlink -f $(which java))))" "$JAVA_HOME"; \
+    fi
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Pre-fetch Spark Kafka connector JARs so container startup is fast & reliable
+ENV SPARK_KAFKA_PACKAGES=org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+RUN python -c "\
+from pyspark.sql import SparkSession; \
+s = SparkSession.builder.master('local[1]').appName('prefetch') \
+    .config('spark.jars.packages', 'org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3') \
+    .getOrCreate(); \
+s.stop()"
+
+COPY config ./config
+COPY src ./src
+COPY producer ./producer
+COPY data ./data
+
+CMD ["python", "-m", "src.streaming_job"]

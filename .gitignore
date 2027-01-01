@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Environment / secrets
+.env
+
+# Runtime data & Spark state
+data/incoming/
+data/checkpoints/
+data/lake/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.jsonl
+*.log
+!data/sample_bgl.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
